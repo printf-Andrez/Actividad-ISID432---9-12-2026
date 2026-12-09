@@ -1,0 +1,84 @@
+# Pipeline DevOps del taller: Compilar -> Pruebas -> Empaquetar -> Desplegar
+# Se ejecuta solo cada vez que alguien hace commit en main (o abre un pull request).
+name: Pipeline DevOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    name: 1. Compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compilar el código Java
+        run: mvn -B -q compile
+
+  pruebas:
+    name: 2. Pruebas automáticas
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Ejecutar pruebas JUnit
+        run: mvn -B test
+
+  empaquetar:
+    name: 3. Empaquetar
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Construir el JAR
+        run: mvn -B -q -DskipTests package
+      - name: Generar la página de producción
+        run: java -cp target/classes taller.notas.GeneradorSitio
+      - name: Resumen
+        run: |
+          VERSION=$(grep '^sistema.version' src/main/resources/app.properties | cut -d= -f2)
+          echo "### Versión $VERSION lista para desplegar" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/site
+
+  desplegar:
+    name: 4. Desplegar a producción
+    needs: empaquetar
+    # Los pull requests solo se verifican (CI); a producción solo llega main (CD).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: despliegue
+        uses: actions/deploy-pages@v5
