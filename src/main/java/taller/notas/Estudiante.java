@@ -16,7 +16,7 @@ public class Estudiante {
     }
 
     public String getNombre() {
-        return nombre
+        return nombre;
     }
 
     public double getNota1() {
