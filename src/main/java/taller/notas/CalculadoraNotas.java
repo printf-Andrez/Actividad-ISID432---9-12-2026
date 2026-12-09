@@ -11,7 +11,7 @@ public class CalculadoraNotas {
 
     public static final double NOTA_MINIMA = 0.0;
     public static final double NOTA_MAXIMA = 10.0;
-    public static final double NOTA_APROBACION = 7.0;
+    public static final double NOTA_APROBACION = 5.0;
     public static final double NOTA_SUPLETORIO = 5.0;
 
     /** Calcula el promedio simple de las dos notas, redondeado a 2 decimales. */
